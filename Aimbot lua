@@ -1,0 +1,238 @@
+
+-- SCRIPT AIMBOT RANDOM GAME V2
+-- Roblox | iPhone | LocalScript
+-- Para tu propio juego
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local aimEnabled = false
+local smooth = 12
+local fov = 180
+local fpsMode = 0
+
+local original = {
+    shadows = Lighting.GlobalShadows,
+    effects = {}
+}
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "SCRIPT AIMBOT RANDOM GAME"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(290, 405)
+main.Position = UDim2.new(0.5, -145, 0.5, -200)
+main.BackgroundColor3 = Color3.fromRGB(15,15,18)
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius =
+    UDim.new(0, 12)
+
+local border = Instance.new("UIStroke", main)
+border.Color = Color3.fromRGB(255,30,50)
+border.Thickness = 2
+
+local function button(name, text, y)
+    local b = Instance.new("TextButton")
+    b.Name = name
+    b.Size = UDim2.new(1,-24,0,38)
+    b.Position = UDim2.fromOffset(12,y)
+    b.BackgroundColor3 = Color3.fromRGB(55,15,23)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.Text = text
+    b.TextSize = 14
+    b.Font = Enum.Font.GothamBold
+    b.Parent = main
+    Instance.new("UICorner",b).CornerRadius =
+        UDim.new(0,7)
+    return b
+end
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,-45,0,40)
+title.Position = UDim2.fromOffset(10,5)
+title.BackgroundTransparency = 1
+title.Text = "SCRIPT AIMBOT RANDOM GAME"
+title.TextColor3 = Color3.fromRGB(255,40,55)
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 14
+title.Parent = main
+
+local hide = button("Hide","MINIMIZAR",7)
+hide.Size = UDim2.fromOffset(90,28)
+hide.Position = UDim2.new(1,-100,0,45)
+
+local aim = button("Aim","AIMLOCK: OFF",82)
+local smoothDown = button("SmoothDown","SMOOTH -",126)
+local smoothUp = button("SmoothUp","SMOOTH +",170)
+local fovDown = button("FovDown","FOV -",214)
+local fovUp = button("FovUp","FOV +",258)
+local fps = button("FPS","FPS BOOST: OFF",302)
+
+local wall = button("Wallbang","WALLBANG: SERVER SETUP REQUIRED",346)
+wall.TextSize = 11
+wall.AutoButtonColor = false
+
+local reopen = Instance.new("TextButton")
+reopen.Size = UDim2.fromOffset(60,60)
+reopen.Position = UDim2.new(0,15,0.5,0)
+reopen.BackgroundColor3 = Color3.fromRGB(190,15,35)
+reopen.Text = "AIM"
+reopen.TextColor3 = Color3.new(1,1,1)
+reopen.Font = Enum.Font.GothamBlack
+reopen.Visible = false
+reopen.Parent = gui
+Instance.new("UICorner",reopen).CornerRadius =
+    UDim.new(1,0)
+
+hide.MouseButton1Click:Connect(function()
+    main.Visible = false
+    reopen.Visible = true
+end)
+
+reopen.MouseButton1Click:Connect(function()
+    main.Visible = true
+    reopen.Visible = false
+end)
+
+aim.MouseButton1Click:Connect(function()
+    aimEnabled = not aimEnabled
+    aim.Text = "AIMLOCK: "..(aimEnabled and "ON" or "OFF")
+end)
+
+smoothDown.MouseButton1Click:Connect(function()
+    smooth = math.max(1,smooth-1)
+    smoothDown.Text = "SMOOTH: "..smooth.." (-)"
+end)
+
+smoothUp.MouseButton1Click:Connect(function()
+    smooth = math.min(30,smooth+1)
+    smoothUp.Text = "SMOOTH: "..smooth.." (+)"
+end)
+
+fovDown.MouseButton1Click:Connect(function()
+    fov = math.max(40,fov-20)
+    fovDown.Text = "FOV: "..fov.." (-)"
+end)
+
+fovUp.MouseButton1Click:Connect(function()
+    fov = math.min(500,fov+20)
+    fovUp.Text = "FOV: "..fov.." (+)"
+end)
+
+-- FPS BOOST
+local function setFPS(level)
+    fpsMode = level
+
+    if level == 0 then
+        Lighting.GlobalShadows = original.shadows
+
+        for effect, enabled in pairs(original.effects) do
+            if effect.Parent then
+                effect.Enabled = enabled
+            end
+        end
+
+        fps.Text = "FPS BOOST: OFF"
+        return
+    end
+
+    Lighting.GlobalShadows = false
+
+    for _, obj in ipairs(Lighting:GetDescendants()) do
+        if obj:IsA("PostEffect") then
+            if original.effects[obj] == nil then
+                original.effects[obj] = obj.Enabled
+            end
+            obj.Enabled = false
+        end
+    end
+
+    if level >= 2 then
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("ParticleEmitter")
+            or obj:IsA("Trail")
+            or obj:IsA("Beam") then
+                obj.Enabled = false
+            end
+        end
+    end
+
+    fps.Text = "FPS BOOST: "..(
+        level == 1 and "BAJO"
+        or level == 2 and "MEDIO"
+        or "EXTREMO"
+    )
+end
+
+fps.MouseButton1Click:Connect(function()
+    setFPS((fpsMode+1)%4)
+end)
+
+-- AIM ASSIST PARA NPC
+local function getTarget()
+    local best = nil
+    local shortest = fov
+    local center = camera.ViewportSize/2
+
+    for _, model in ipairs(
+        CollectionService:GetTagged("AimTarget")
+    ) do
+        if model:IsA("Model") then
+            local humanoid =
+                model:FindFirstChildOfClass("Humanoid")
+            local head = model:FindFirstChild("Head")
+
+            if humanoid and humanoid.Health > 0 and head then
+                local pos, visible =
+                    camera:WorldToViewportPoint(head.Position)
+
+                if visible and pos.Z > 0 then
+                    local distance = (
+                        Vector2.new(pos.X,pos.Y)-center
+                    ).Magnitude
+
+                    if distance < shortest then
+                        shortest = distance
+                        best = head
+                    end
+                end
+            end
+        end
+    end
+
+    return best
+end
+
+RunService:BindToRenderStep(
+    "RandomGameAim",
+    Enum.RenderPriority.Camera.Value+1,
+    function(dt)
+        if not aimEnabled then return end
+
+        local target = getTarget()
+        if not target then return end
+
+        local destination = CFrame.lookAt(
+            camera.CFrame.Position,
+            target.Position
+        )
+
+        local alpha = 1-math.exp(-smooth*dt)
+        camera.CFrame =
+            camera.CFrame:Lerp(destination,alpha)
+    end
+)
+
+-- LIMPIEZA
+script.Destroying:Connect(function()
+    RunService:UnbindFromRenderStep("RandomGameAim")
+end)
